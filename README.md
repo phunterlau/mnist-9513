@@ -1,0 +1,108 @@
+# A Handwritten Digit Reader in 238 Bytes, With Nothing Underneath
+
+This program is 238 bytes. It is an x86 Linux ELF (Executable and Linkable
+Format) file that reads a picture of a handwritten digit and prints the
+digit. It gets 9,513 of the 10,000 MNIST (Modified National Institute of
+Standards and Technology) test images right: 95.13%.
+
+The weights are inside the 238 bytes. There is no Python, no library and no
+interpreter underneath, only the Linux kernel.
+
+It is my answer to [Miles Cranmer's
+challenge](https://x.com/MilesCranmer/status/2137236204248764563): the
+smallest classifier that reaches 95% on MNIST. The entries there are smaller
+(154 bytes of Python with NumPy, under 100 bytes of Jelly), but they count
+only their own source, not the megabytes that run it. This one counts
+everything in the file you execute.
+
+Work in progress. This is the first public version, smaller ones are being
+worked on.
+
+## Build and run
+
+Needs `make` and `nasm`, and an x86 Linux to run it.
+
+```sh
+make
+wc -c mnist            # 238
+sha256sum mnist        # f91df89d0e1cdd8aae5177ca40bdd297c2d41e415e82243a4aecb0a372c72065
+```
+
+The input is one image as 784 raw bytes, the way they sit in the MNIST file
+`t10k-images-idx3-ubyte` after its 16-byte header:
+
+```sh
+tail -c +17 t10k-images-idx3-ubyte | head -c 784 > first.raw
+./mnist < first.raw    # prints 7
+```
+
+Good to know:
+
+- The exit code is always 1. Exiting with 0 would cost bytes.
+- Give it a file on stdin. It reads once, so a pipe that delivers the image
+  in pieces would cut it short.
+- It reserves about 88 MB (megabytes) of address space to start, it does not
+  use them. That comes from header fields that double as code.
+
+## How it works
+
+`mnist.asm` is the whole program, one line per instruction. Every header
+byte is commented as both header field and code.
+
+1. Read the image onto the stack and halve every pixel.
+2. Compute 88 numbers ("features") from the image. Each one is a sum over
+   the pixels of: the pixel, times the difference of two shifted pixels (an
+   edge detector), times a cosine wave that runs across the image. There
+   are 11 shifts and 8 waves, 11 x 8 = 88.
+3. Each feature has one weight byte. Ten digits need ten weights per
+   feature, so the byte (with its three neighbours as fine detail) is
+   multiplied by 1, 4, 9 ... 100 and the overflow is thrown away. What is
+   left are ten different-looking numbers from one byte.
+4. Add up weight times feature for each digit. The lowest sum wins.
+
+The cosine waves need no table and no division: the angle grows by a whole
+number of radians per pixel, and 1043 radians happens to be 166 full turns
+minus 0.0088. So "add 1043" means "turn by a tiny angle".
+
+## How it was tested
+
+`test-linux.sh` boots a real Linux kernel in QEMU (Quick Emulator) and runs
+the program on test images:
+
+```sh
+./test-linux.sh VMLINUZ ROOTFS_DIR MNIST_DIR START COUNT
+```
+
+`VMLINUZ` and `ROOTFS_DIR` are the Alpine Linux x86_64 netboot kernel
+(`vmlinuz-virt`) and an unpacked Alpine minirootfs. `MNIST_DIR` holds the
+unpacked MNIST test files.
+
+Result on Linux 7.3.9 for all 10,000 test images: 9,513 right.
+
+What that number does and does not say:
+
+- The processor was emulated by QEMU. It has not run on a physical x86
+  machine yet.
+- The weights were fitted on training images only (the first 50,000). But I
+  compared about ten designs on the test images along the way, so there is
+  some luck in the 95.13%. The margin over 95% is 13 images.
+- The code that searches for the weights is not in this repository yet.
+
+## Credits
+
+- Miles Cranmer for the challenge and the method: the image times its own
+  edges, summed against low-frequency waves, with one byte expanded into ten
+  weights.
+- Yoichiro Nishimura for
+  [tiny-mnist-exe](https://github.com/ynishi2014/tiny-mnist-exe), an x86
+  version of that method in about one kilobyte, with a drawing surface. I
+  studied its features before writing this.
+- [lillycham/mnist-golf](https://github.com/lillycham/mnist-golf) for x86
+  classifier code that reads its own bytes as data.
+- Brian Raiter for the
+  [tiny ELF work](https://www.muppetlabs.com/~breadbox/software/tiny/): the
+  program header inside the ELF header is his layout.
+
+## License
+
+MIT (Massachusetts Institute of Technology) License. See `LICENSE`.
