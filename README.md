@@ -1,11 +1,11 @@
-# A Handwritten Digit Reader in 238 Bytes, With Nothing Underneath
+# A Handwritten Digit Reader in 229 Bytes, With Nothing Underneath
 
-This program is 238 bytes. It is an x86 Linux ELF (Executable and Linkable
+This program is 229 bytes. It is an x86 Linux ELF (Executable and Linkable
 Format) file that reads a picture of a handwritten digit and prints the
 digit. It gets 9,513 of the 10,000 MNIST (Modified National Institute of
 Standards and Technology) test images right: 95.13%.
 
-The weights are inside the 238 bytes. There is no Python, no library and no
+The weights are inside the 229 bytes. There is no Python, no library and no
 interpreter underneath, only the Linux kernel.
 
 It is my answer to [Miles Cranmer's
@@ -15,8 +15,8 @@ smallest classifier that reaches 95% on MNIST. The entries there are smaller
 only their own source, not the megabytes that run it. This one counts
 everything in the file you execute.
 
-Work in progress. This is the first public version, smaller ones are being
-worked on.
+Work in progress, smaller versions are being worked on. Sizes so far: 238
+bytes, then 229 with the same weights and the same answers.
 
 ## Build and run
 
@@ -24,8 +24,8 @@ Needs `make` and `nasm`, and an x86 Linux to run it.
 
 ```sh
 make
-wc -c mnist            # 238
-sha256sum mnist        # f91df89d0e1cdd8aae5177ca40bdd297c2d41e415e82243a4aecb0a372c72065
+wc -c mnist            # 229
+sha256sum mnist        # 07037263f8f644862da2f71a1e3e15a5a0dc9832d46c44843a761f8583a28b77
 ```
 
 The input is one image as 784 raw bytes, the way they sit in the MNIST file
@@ -41,13 +41,22 @@ Good to know:
 - The exit code is always 1. Exiting with 0 would cost bytes.
 - Give it a file on stdin. It reads once, so a pipe that delivers the image
   in pieces would cut it short.
-- It reserves about 88 MB (megabytes) of address space to start, it does not
-  use them. That comes from header fields that double as code.
+- It reserves about 175 MB (megabytes) of address space to start, it does
+  not use them. That comes from header fields that double as code. It ran
+  in a virtual machine with 512 MB.
 
 ## How it works
 
 `mnist.asm` is the whole program, one line per instruction. Every header
 byte is commented as both header field and code.
+
+The header is the layout of my [59-byte Hello
+World](https://github.com/vukvukovich/smaller-than-smallest-hello-world):
+the program header sits inside the ELF header, execution starts at the
+second byte of the file, and the header fields are run as instructions
+instead of being jumped over. One of them, a field Linux forces to the value
+1, serves as the distance of a `call`, which is how the program finds its
+own weights in two bytes.
 
 1. Read the image onto the stack and halve every pixel.
 2. Compute 88 numbers ("features") from the image. Each one is a sum over
@@ -77,7 +86,8 @@ the program on test images:
 (`vmlinuz-virt`) and an unpacked Alpine minirootfs. `MNIST_DIR` holds the
 unpacked MNIST test files.
 
-Result on Linux 7.3.9 for all 10,000 test images: 9,513 right.
+Result on Linux 7.3.9 for all 10,000 test images: 9,513 right. It also
+starts as a user without privileges.
 
 What that number does and does not say:
 
@@ -100,8 +110,10 @@ What that number does and does not say:
 - [lillycham/mnist-golf](https://github.com/lillycham/mnist-golf) for x86
   classifier code that reads its own bytes as data.
 - Brian Raiter for the
-  [tiny ELF work](https://www.muppetlabs.com/~breadbox/software/tiny/): the
-  program header inside the ELF header is his layout.
+  [tiny ELF work](https://www.muppetlabs.com/~breadbox/software/tiny/) all
+  of this builds on. Joshua Rayton and Kikuyan for the header ideas behind
+  the Hello World layout used here; details are in that repository's
+  credits.
 
 ## License
 
