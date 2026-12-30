@@ -1,4 +1,32 @@
-# A Handwritten Digit Reader in 229 Bytes, With Nothing Underneath
+# MNIST 9513
+
+This repository is a fork of Vuk Vuković’s [mnist-binary](https://github.com/vukvukovich/mnist-binary).
+It adds a standalone C11 port of the original 229-byte x86 Linux digit reader.
+
+## C version
+
+[**mnist-951.C**](mnist-951.C) embeds the original 88 trained weight bytes and
+ports the same 88 image features and class scoring to C. Its source forms
+**951** in ASCII art, using the shapes of three MNIST training images
+(zero-based indices 19, 0, and 23). The file contains **951 characters**
+excluding whitespace.
+
+The C version uses the standard C library and math library. It accepts
+consecutive 784-byte grayscale images on standard input and prints one digit
+per line. It scored **9,513 out of 10,000 (95.13%)** on the MNIST test set,
+matching the upstream project’s reported accuracy.
+
+```sh
+cc -x c -std=c11 -O2 mnist-951.C -lm -o mnist-c
+tail -c +17 t10k-images-idx3-ubyte | ./mnist-c
+```
+
+The pipeline skips the 16-byte header of the uncompressed MNIST test image
+file and streams all 10,000 images.
+
+## Original 229-byte Linux executable
+
+The sections below describe Vuk Vuković’s upstream assembly implementation.
 
 This program is 229 bytes. It is an x86 Linux ELF (Executable and Linkable
 Format) file that reads a picture of a handwritten digit and prints the
@@ -18,7 +46,7 @@ everything in the file you execute.
 Work in progress, smaller versions are being worked on. Sizes so far: 238
 bytes, then 229 with the same weights and the same answers.
 
-## Build and run
+### Build and run
 
 Needs `make` and `nasm`, and an x86 Linux to run it.
 
@@ -45,7 +73,7 @@ Good to know:
   not use them. That comes from header fields that double as code. It ran
   in a virtual machine with 512 MB.
 
-## How it works
+### How it works
 
 `mnist.asm` is the whole program, one line per instruction. Every header
 byte is commented as both header field and code.
@@ -73,7 +101,7 @@ The cosine waves need no table and no division: the angle grows by a whole
 number of radians per pixel, and 1043 radians happens to be 166 full turns
 minus 0.0088. So "add 1043" means "turn by a tiny angle".
 
-## How it was tested
+### How it was tested
 
 `test-linux.sh` boots a real Linux kernel in QEMU (Quick Emulator) and runs
 the program on test images:
@@ -98,7 +126,7 @@ What that number does and does not say:
   some luck in the 95.13%. The margin over 95% is 13 images.
 - The code that searches for the weights is not in this repository yet.
 
-## Credits
+### Credits
 
 - Miles Cranmer for the challenge and the method: the image times its own
   edges, summed against low-frequency waves, with one byte expanded into ten
@@ -115,6 +143,6 @@ What that number does and does not say:
   the Hello World layout used here; details are in that repository's
   credits.
 
-## License
+### License
 
 MIT (Massachusetts Institute of Technology) License. See `LICENSE`.
