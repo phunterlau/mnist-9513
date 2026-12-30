@@ -1,7 +1,8 @@
 # MNIST 9513
 
 This repository is a fork of Vuk Vuković’s [mnist-binary](https://github.com/vukvukovich/mnist-binary).
-It adds a standalone C11 port of the original 229-byte x86 Linux digit reader.
+It adds a standalone C11 port of the original 229-byte x86 Linux digit reader
+and a compact neural diffusion generator.
 
 ## C version
 
@@ -23,6 +24,23 @@ tail -c +17 t10k-images-idx3-ubyte | ./mnist-c
 
 The pipeline skips the 16-byte header of the uncompressed MNIST test image
 file and streams all 10,000 images.
+
+## Neural diffusion generator
+
+[mnist-generate-neural-compact.c](mnist-generate-neural-compact.c) is a
+**2,782-byte** standalone C11 program whose entire source spells **MNIST**.
+It embeds a denoiser and decoder trained on MNIST. The program starts from
+noise, runs 32 deterministic DDIM steps, and renders each requested digit
+as $12 \times 12$ ASCII art.
+
+```sh
+cc -std=c11 -O2 mnist-generate-neural-compact.c -lm -o mnist-neural
+./mnist-neural 9513 42
+```
+
+Pass a string of digits and an optional decimal seed for repeatable output.
+The [diffusion math note](notes/neural-diffusion-math-2026-12-30.md) derives
+the DDIM update and maps its coefficients to the C loop.
 
 ## Original 229-byte Linux executable
 
